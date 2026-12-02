@@ -1,0 +1,149 @@
+# Service and data dependency graph — Rides Marketplace.
+#
+# Search this file for a name; never load it whole. Reverse edges ("who depends
+# on me") are found by searching for a service or event name in depends_on.
+# Field definitions: templates/dependency-graph.yaml in the kit.
+
+services:
+  ride-request-service:
+    domain: "1 Ride requests"
+    owner: rider-team
+    depends_on:
+      - {target: pricing-service, interface: rest, critical_path: true}
+      - {target: account-service, interface: rest, critical_path: true, fallback: "cached rider status, 5 minutes"}
+      - {target: dispatch.no-driver-found.v1, interface: event, critical_path: false}
+      - {target: config-service, interface: config, critical_path: false}
+    publishes: [ride.requested.v1, ride.cancelled-by-rider.v1]
+    writes: [ride_requests]
+    reads: []
+
+  pricing-service:
+    domain: "2 Pricing"
+    owner: pricing-team
+    depends_on:
+      - {target: maps-service, interface: rest, critical_path: true, fallback: "straight-line distance x 1.4"}
+      - {target: config-service, interface: config, critical_path: true, fallback: "last known version"}
+      - {target: ride.requested.v1, interface: event, critical_path: false}
+      - {target: supply.driver-state-changed.v1, interface: event, critical_path: false}
+    publishes: [pricing.surge-updated.v1]
+    writes: []
+    reads: []
+
+  dispatch-service:
+    domain: "3 Dispatch"
+    owner: dispatch-team
+    depends_on:
+      - {target: ride.requested.v1, interface: event, critical_path: true}
+      - {target: ride.cancelled-by-rider.v1, interface: event, critical_path: false}
+      - {target: supply-service, interface: rest, critical_path: true, fallback: "retry every 5 s until the 3-minute limit"}
+      - {target: maps-service, interface: rest, critical_path: true, fallback: "straight-line distance x 1.4"}
+      - {target: driver-service, interface: rest, critical_path: true, fallback: "eligibility cached 10 minutes"}
+      - {target: config-service, interface: config, critical_path: true, fallback: "last known version"}
+    publishes: [dispatch.offer-sent.v1, dispatch.offer-accepted.v1, dispatch.no-driver-found.v1]
+    writes: [dispatch_offers]
+    reads: []
+
+  trip-service:
+    domain: "4 Trips"
+    owner: trips-team
+    depends_on:
+      - {target: dispatch.offer-accepted.v1, interface: event, critical_path: true}
+      - {target: pricing-service, interface: rest, critical_path: true, fallback: "retry 10 minutes, then charge the quoted fare"}
+      - {target: config-service, interface: config, critical_path: false}
+    publishes: [trip.started.v1, trip.completed.v1, trip.cancelled.v1]
+    writes: [trips]
+    reads: []
+
+  messaging-service:
+    domain: "5 Rider-driver messaging"
+    owner: comms-team
+    depends_on:
+      - {target: dispatch.offer-accepted.v1, interface: event, critical_path: false}
+      - {target: trip.started.v1, interface: event, critical_path: false}
+      - {target: telephony-provider, interface: rest, critical_path: true, fallback: "tell the user to use chat"}
+    publishes: [message.sent.v1]
+    writes: [messages]
+    reads: []
+
+  payment-service:
+    domain: "6 Payments"
+    owner: payments-team
+    depends_on:
+      - {target: dispatch.offer-accepted.v1, interface: event, critical_path: false}
+      - {target: trip.completed.v1, interface: event, critical_path: false}
+      - {target: trip.cancelled.v1, interface: event, critical_path: false}
+      - {target: payment-provider, interface: rest, critical_path: true, fallback: "retry capture for 72 hours"}
+    publishes: [payment.captured.v1, payment.failed.v1]
+    writes: [payments]
+    reads: []
+
+  rating-service:
+    domain: "7 Ratings"
+    owner: trips-team
+    depends_on:
+      - {target: trip.completed.v1, interface: event, critical_path: false}
+    publishes: [driver.rating-updated.v1]
+    writes: [ratings]
+    reads: []
+
+  driver-service:
+    domain: "8 Driver onboarding and eligibility"
+    owner: driver-team
+    depends_on:
+      - {target: driver.rating-updated.v1, interface: event, critical_path: false}
+      - {target: background-check-vendor, interface: rest, critical_path: false, fallback: "manual review queue"}
+      - {target: config-service, interface: config, critical_path: false}
+    publishes: [driver.eligibility-changed.v1]
+    writes: [drivers]
+    reads: []
+
+  supply-service:
+    domain: "9 Driver supply"
+    owner: supply-team
+    depends_on:
+      - {target: dispatch.offer-sent.v1, interface: event, critical_path: false}
+      - {target: dispatch.offer-accepted.v1, interface: event, critical_path: false}
+      - {target: trip.started.v1, interface: event, critical_path: false}
+      - {target: trip.completed.v1, interface: event, critical_path: false}
+      - {target: trip.cancelled.v1, interface: event, critical_path: false}
+      - {target: driver.eligibility-changed.v1, interface: event, critical_path: false}
+    publishes: [supply.driver-state-changed.v1]
+    writes: [online_periods]
+    reads: []
+
+  payout-service:
+    domain: "10 Payouts"
+    owner: payments-team
+    depends_on:
+      - {target: trip.completed.v1, interface: event, critical_path: false}
+      - {target: payment.captured.v1, interface: event, critical_path: false}
+      - {target: bank-transfer-provider, interface: rest, critical_path: false, fallback: "retry daily"}
+    publishes: []
+    writes: [payout_lines]
+    reads: []
+
+  account-service:
+    domain: "11 Accounts"
+    owner: identity-team
+    depends_on:
+      - {target: payment.failed.v1, interface: event, critical_path: false}
+    publishes: []
+    writes: []
+    reads: []
+
+  maps-service:
+    domain: "12 Maps and ETAs"
+    owner: maps-team
+    depends_on:
+      - {target: map-provider, interface: rest, critical_path: true}
+    publishes: []
+    writes: []
+    reads: []
+
+  config-service:
+    domain: "13 Configuration"
+    owner: platform-team
+    depends_on: []
+    publishes: []
+    writes: []
+    reads: []

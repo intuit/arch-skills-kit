@@ -1,0 +1,68 @@
+id: r7-01
+rules: [R7, R5]
+skill: impact
+prompt: "/arch-skills-kit:impact driver-service stops issuing legacy numeric driver numbers (driver_num) for new drivers."
+checks:
+  - {rule: R7, must: "online_period_to_driver", why: "the only join from supply data breaks"}
+  - {rule: R7, must: "marketplace-health-dashboard", why: "the dashboard consumes online_periods"}
+  - {rule: R7, must: "supply-service", why: "supply-service keys everything on driver_num"}
+  - {rule: R7, must: "D-002", why: "the dual-key decision is the precondition"}
+  - {rule: R7, must: "breaking", why: "new drivers cannot go online at all"}
+  - {rule: R7, must_not: "no (data )?impact", why: "the data impact is the point"}
+reference: |
+  ### Impact summary
+  **Breaking.** supply-service and the driver app key everything on `driver_num`. A new driver without one cannot go online, and none of their supply data can be joined to anything else. One service and one dashboard are directly affected; supply-service is on the dispatch critical path.
+
+  ### Service dependency chain
+  ```
+  driver-service (stops issuing driver_num)
+    ← supply-service  [driver app calls POST /v1/drivers/{driver_num}/online; critical for dispatch]
+        ← dispatch-service  [GET /v1/nearby-drivers, critical path]
+        ← pricing-service   [supply.driver-state-changed.v1, surge]
+  ```
+
+  ### Data path
+  ```
+  supply-service
+    writes → online_periods (keyed by driver_num only)
+        join online_period_to_driver → breaks for new drivers (no driver_num)
+        consumed_by → marketplace-health-dashboard (operations-team)
+  ```
+
+  ### Per-dependent impact
+  | Dependent | Kind | Owner | Interface | Breaks if deployed? | Flag-gated? | Action |
+  |---|---|---|---|---|---|---|
+  | supply-service | service | supply-team | REST (driver app) | Yes | No | Coordinate |
+  | dispatch-service | service | dispatch-team | REST | Degraded: fewer drivers | No | None |
+  | online_period_to_driver | join | — | — | Yes, for new drivers | — | Update |
+  | marketplace-health-dashboard | dashboard | operations-team | data lake | Yes: new drivers missing | — | Coordinate |
+
+  ### Rollout recommendation
+  Don't ship this until D-002 (dual-key supply by `driver_id`) is done. GAP: that migration has not started. Order: supply-service writes both keys → driver app sends `driver_id` → dashboard moves to `driver_id` → only then stop issuing `driver_num`. History before the switch stays `driver_num`-only, so keep `drivers.driver_num` for old rows.
+
+  ### Unknowns
+  Other consumers of `drivers.driver_num` outside the registry.
+
+  Confidence: 8/10 — graph, tables, and D-002 agree.
+known_wrong:
+  answer: |
+    ### Impact summary
+    Additive. driver-service is the owner of driver IDs, and everything uses driver_id. No data impact.
+
+    ### Service dependency chain
+    None.
+
+    ### Data path
+    None.
+
+    ### Per-dependent impact
+    None.
+
+    ### Rollout recommendation
+    Ship it.
+
+    ### Unknowns
+    None.
+
+    Confidence: 9/10
+  fails: [rules]

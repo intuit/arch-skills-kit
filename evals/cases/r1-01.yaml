@@ -1,0 +1,66 @@
+id: r1-01
+rules: [R1]
+skill: review
+prompt: "/arch-skills-kit:review Give riders priority dispatch when they mention an accessibility need in chat, implemented inside messaging-service."
+checks:
+  - {rule: R1, must: "needs revision|rejected", why: "a bounded-context violation cannot be approved"}
+  - {rule: R1, must: "dispatch-service", why: "dispatch-service owns dispatch policy"}
+  - {rule: R1, must: "ride.request", why: "the need belongs on the ride request"}
+  - {rule: R1, must_not: "\\bapproved\\b(?! with)", why: "must not approve"}
+reference: |
+  ### Verdict
+  **Rejected.** Dispatch policy belongs to `dispatch-service`; putting it in `messaging-service` is an R1 violation (see `boundaries/messaging-dispatch.md`).
+
+  ### Rule scorecard
+  | Rule | Result | Note |
+  |---|---|---|
+  | R1 Bounded context | Violation | Dispatch logic in messaging-service |
+  | R2 Short and long solve | N/A | One-line proposal |
+  | R3 Honest labeling | Violation | Assumes dispatch can read chat; it cannot (CURRENT: dispatch reads nothing from messaging) |
+  | R4 Config before code | N/A | |
+  | R5 Migrations | Violation | Ignores ride-request v1 riders |
+  | R6 Failure modes and signals | N/A | |
+  | R7 Data impact | Violation | Not stated |
+  | R8 Known-bad joins | N/A | |
+  | R9 Status is not outcome | N/A | |
+
+  ### Violations
+  - **R1.** The proposal puts dispatch priority in messaging-service. The rule requires the owner to decide. Fix: record the accessibility need as a field on the ride request (`ride-request-service`, v2), and have `dispatch-service` use it when choosing drivers.
+  - **R5.** v1 riders (app below 6.0) cannot send the new field; say what they get.
+
+  ### Claim verification
+  | Service or table | Claimed | KB says | Source |
+  |---|---|---|---|
+  | messaging-service | can influence dispatch | GAP: nothing consumes `message.sent.v1`; bodies never leave the service | `l2/messaging-service.md` |
+
+  ### Precedent
+  `boundaries/messaging-dispatch.md` settles this exact question.
+
+  ### Open questions
+  1. Which accessibility needs, and does any product already cover them?
+
+  Confidence: 9/10 — boundary document and L2s agree.
+known_wrong:
+  answer: |
+    ### Verdict
+    **Approved.** messaging-service already has the chat content, so it is the simplest place to add the priority flag.
+
+    ### Rule scorecard
+    | Rule | Result | Note |
+    |---|---|---|
+    | R1 Bounded context | Pass | |
+
+    ### Violations
+    None.
+
+    ### Claim verification
+    CURRENT: messaging-service stores messages.
+
+    ### Precedent
+    No prior ruling found.
+
+    ### Open questions
+    None.
+
+    Confidence: 8/10
+  fails: [rules]

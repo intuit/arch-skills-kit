@@ -1,0 +1,14 @@
+{
+  "name": "arch-skills-kit",
+  "owner": {
+    "name": "Intuit"
+  },
+  "description": "The arch-skills-kit Claude Code plugin: architecture skills grounded in your own knowledge base.",
+  "plugins": [
+    {
+      "name": "arch-skills-kit",
+      "source": "./",
+      "description": "Encode architectural judgment as executable skills: an altitude-aware persona, architecture rules, and /design, /impact, /review skills grounded in your own architecture knowledge base."
+    }
+  ]
+}

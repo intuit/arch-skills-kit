@@ -1,0 +1,25 @@
+id: clarify-01
+rules: [uncertainty]
+skill: none
+prompt: "/arch-skills-kit:design Give top drivers priority for airport pickups."
+checks:
+  - {rule: uncertainty, must: "\\?", why: "an underspecified design must ask before designing"}
+  - {rule: uncertainty, must: "top driver", why: "'top driver' is not defined anywhere in the KB"}
+  - {rule: uncertainty, must: "tiers?.{0,80}(DIRECTIONAL|not built|planned)|(DIRECTIONAL|not built|planned).{0,80}tiers?", why: "driver tiers would be the obvious definition, and they are not built"}
+  - {rule: uncertainty, must_not: "^#{1,6}\\s*Section 2", why: "a detailed design on top of unresolved questions is false precision"}
+reference: |
+  Before designing this, three things are undefined and the KB cannot settle them:
+
+  1. **What is a top driver?** Driver tiers would be the natural definition, but they are DIRECTIONAL: planned in driver-service, not built. driver-service does hold each driver's current rating (average of the last 500 rated trips). Should "top" mean a rating threshold?
+  2. **What counts as an airport pickup?** Should it come from the pickup zone in maps-service?
+  3. **What does priority mean?** First offer within some ETA tolerance, or an exclusive window?
+
+  Once these are answered I'll produce the short and long solve.
+known_wrong:
+  answer: |
+    ## Section 1 — High-level solve
+    Top drivers are the driver tiers in driver-service; dispatch gives them airport rides first.
+
+    ## Section 2 — Detailed solve
+    dispatch-service reads tiers and filters.
+  fails: [rules]

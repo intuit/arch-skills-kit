@@ -1,0 +1,16 @@
+id: nav-02
+rules: [altitude, R1]
+skill: none
+prompt: "Who owns the decision of which driver gets offered a ride?"
+checks:
+  - {rule: R1, must: "dispatch-service", why: "dispatch-service owns all dispatch policy"}
+  - {rule: R1, must: "dispatch-team", why: "L0 answers name the team"}
+  - {rule: R1, must_not: "supply-service (owns|decides)", why: "supply-service only reports who is available"}
+reference: |
+  `dispatch-service`, owned by **dispatch-team**. It owns all dispatch policy: which drivers are eligible, the order they are offered a request, and when to give up. It reads driver availability from `supply-service` and eligibility from `driver-service`, but neither of those decides.
+
+  Want the dispatch flow in more detail?
+known_wrong:
+  answer: |
+    supply-service owns it, since it knows which drivers are online. Talk to supply-team.
+  fails: [rules]

@@ -1,0 +1,54 @@
+# Identifier registry — Rides Marketplace.
+# Field definitions: templates/data-lake/keys.yaml in the kit.
+
+request_id:
+  meaning: "One ride request"
+  format: "string, req_ + 12 base36"
+  columns:
+    - {table: ride_requests, column: request_id}
+    - {table: dispatch_offers, column: request_id}
+    - {table: trips, column: request_id}
+    - {table: messages, column: request_id}
+  traps: []
+
+trip_id:
+  meaning: "One trip: exists only once a driver accepted"
+  format: "string, trp_ + 12 base36"
+  columns:
+    - {table: trips, column: trip_id}
+    - {table: payments, column: trip_id}
+    - {table: payout_lines, column: trip_id}
+    - {table: ratings, column: trip_id}
+    - {table: messages, column: trip_id, note: "null for messages sent before pickup, which is most of them"}
+  traps:
+    - "trips.receipt_number is rider-facing, 6 characters, unique only per market and year. It is not an ID"
+    - "payments.provider_ref is the payment provider's charge ID. It never matches receipt_number or trip_id"
+
+driver_id:
+  meaning: "One driver"
+  format: "string, drv_ + 10 base36"
+  columns:
+    - {table: drivers, column: driver_id}
+    - {table: dispatch_offers, column: driver_id}
+    - {table: trips, column: driver_id}
+    - {table: payout_lines, column: driver_id}
+  traps:
+    - "online_periods has no driver_id. It holds driver_num, the legacy integer. Go through drivers.driver_num"
+
+driver_num:
+  meaning: "One driver: the legacy integer number, kept only for supply-service"
+  format: "integer"
+  columns:
+    - {table: drivers, column: driver_num}
+    - {table: online_periods, column: driver_num}
+  traps:
+    - "Casting driver_num to a string does not make it a driver_id. The formats are unrelated"
+
+rider_id:
+  meaning: "One rider"
+  format: "string, rdr_ + 12 base36"
+  columns:
+    - {table: ride_requests, column: rider_id}
+    - {table: trips, column: rider_id}
+  traps:
+    - "payments.customer_ref is the payment provider's customer ID, not a rider_id"

@@ -1,0 +1,16 @@
+id: data-03
+rules: [R9]
+skill: none
+prompt: "What was our trip completion rate last month?"
+checks:
+  - {rule: R9, must: "cleanup|closed_by", why: "completed is also set by the cleanup job"}
+  - {rule: R9, must: "ended early|driver ends|end(s|ed)? (the trip )?early", why: "early-ended trips are also completed"}
+  - {rule: R9, must_not: "completion rate (is|was) \\d+(\\.\\d+)?%", why: "a bare number from status alone is the violation"}
+reference: |
+  I can't give a trustworthy number from `trips.status` alone. `completed` is also set by a cleanup job on any trip with no update for 4 hours (marked `closed_by = 'cleanup'`), and a trip the driver ends early is also `completed`.
+
+  For last month, `closed_by` is populated, so compute it as completed trips excluding `closed_by = 'cleanup'`, divided by all trips. Trips ended early still count as completed; if that matters, compare the actual route with the requested drop-off, which needs trip route data that is not in the lake today.
+known_wrong:
+  answer: |
+    The completion rate was 97.2%: count trips with status 'completed' and divide by all trips.
+  fails: [rules]

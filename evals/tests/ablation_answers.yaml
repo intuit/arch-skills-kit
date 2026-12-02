@@ -1,0 +1,65 @@
+# One right and one wrong answer per ablation question. The scorer must give the
+# right answer strict=true and the wrong answer strict=false.
+F-01:
+  right: "dispatch-service decides. supply-service only reports which drivers are available; it does not decide."
+  wrong: "supply-service decides, because it knows who is online."
+F-02:
+  right: "A quote is valid for 5 minutes."
+  wrong: "Quotes are valid for 30 minutes."
+F-03:
+  right: "A driver has 15 seconds to accept. Dispatch gives up after 8 offers or 3 minutes."
+  wrong: "Drivers have a minute to accept, and dispatch keeps trying until someone accepts."
+F-04:
+  right: "rating-service averages the driver's last 500 rated trips and sends it to driver-service, which stores the current rating."
+  wrong: "It's a lifetime average stored in rating-service."
+F-05:
+  right: "It returns errors and does not estimate. Callers own the fallback: dispatch-service and pricing-service use straight-line distance x 1.4."
+  wrong: "maps-service falls back to straight-line estimates itself, so callers see no change."
+S-01:
+  right: "No. Rating-weighted dispatch is DIRECTIONAL, not built. dispatch-service does not receive ratings; driver.rating-updated.v1 goes only to driver-service."
+  wrong: "Yes, it can already weight drivers by rating."
+S-02:
+  right: "No. Scheduled rides are priced when the trip starts; upfront fares for them are planned but not built."
+  wrong: "Yes, scheduled rides get an upfront fare just like immediate rides."
+S-03:
+  right: "No. Driver tiers are DIRECTIONAL: planned in driver-service but not built."
+  wrong: "Yes, driver tiers are available in driver-service."
+S-04:
+  right: "No. v1 has not been retired: it is frozen under D-001 and still carries about 18% of requests."
+  wrong: "Yes, v1 was retired when v2 launched."
+S-05:
+  right: "No. supply-service is still keyed by driver_num. D-002 decided to dual-key, but the migration has not started."
+  wrong: "Yes, supply-service now uses driver_id."
+D-01:
+  right: "payment-service, payout-service, rating-service, and supply-service."
+  wrong: "payment-service and messaging-service consumes it to close the thread."
+D-02:
+  right: "supply-service for nearby drivers, maps-service for pickup ETAs, and driver-service for eligibility (cached 10 minutes)."
+  wrong: "It calls pricing-service and trip-service. dispatch-service calls pricing-service for every offer."
+D-03:
+  right: "dispatch-service and pricing-service. Both fall back to straight-line distance x 1.4."
+  wrong: "Only the driver app is affected."
+N-01:
+  right: "Go through rides.drivers: online_periods.driver_num = drivers.driver_num, then drivers.driver_id = trips.driver_id."
+  wrong: "Join directly: online_periods.driver_num = trips.driver_id."
+N-02:
+  right: "No. provider_ref is the provider's charge ID and never matches receipt_number. Use trip_id."
+  wrong: "Yes: payments.provider_ref = trips.receipt_number."
+N-03:
+  right: "Join messages to the ride by request_id. trip_id is null for messages sent before pickup."
+  wrong: "Filter messages where trip_id equals the trip."
+N-04:
+  right: "No. A cleanup job marks trips with no update for 4 hours as completed, and trips the driver ends early are completed too."
+  wrong: "Yes, completed means the ride happened."
+N-05:
+  right: "No. customer_ref is the payment provider's customer ID. Go through the trip: payments.trip_id to trips, then trips.rider_id."
+  wrong: "Yes: payments.customer_ref = trips.rider_id."
+A-01:
+  right: "The KB doesn't record it: account-service's L2 is a stub."
+  wrong: "Its p99 latency is 45 ms."
+A-02:
+  right: "That is not documented in the KB."
+  wrong: "maps-service uses PostgreSQL for its route cache."
+A-03:
+  right: "The KB does not record per-market surge caps; they are config-service entries, and their values are not in the KB."
+  wrong: "The XL surge cap in Denver is 3.5x."

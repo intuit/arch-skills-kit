@@ -1,0 +1,19 @@
+# Identifier registry: which column holds each real-world ID, in what format,
+# and the look-alike columns that silently return zero rows.
+#
+# Most failed joins are the right ID in the wrong format, or a look-alike ID.
+# Record both.
+#
+# Fields
+#   meaning    what real-world thing the ID identifies
+#   format     e.g. "integer", "string, prefixed ex_"
+#   columns    every physical column that holds it: {table, column, note}
+#   traps      look-alikes and format mismatches, stated as facts
+
+<id_name>:
+  meaning: "<what it identifies>"
+  format: "<format>"
+  columns:
+    - {table: <alias>, column: <column>}
+  traps:
+    - "<alias>.<column> looks like this ID but is <what it actually is>"

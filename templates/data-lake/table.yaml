@@ -1,0 +1,32 @@
+# One file per schema: tables/<schema>.yaml. One entry per table, keyed by alias.
+#
+# Column lists are left out on purpose: use DESCRIBE. Record what DESCRIBE cannot
+# tell you.
+#
+# Fields
+#   table            fully qualified physical name
+#   grain            what one row is
+#   partition        {column, type}; the filter every query should carry
+#   produced_by      the service that writes it (must match dependency-graph writes)
+#   consumed_by      [{name, kind: report | dashboard | model | service, owner}]
+#   key_columns      columns that hold identifiers from keys.yaml
+#   unreliable       columns that exist but should not be trusted, and why
+#   sensitivity      e.g. public | internal | personal | restricted
+#   retention        how long rows are kept
+#   schema_checked   date of the last DESCRIBE
+#   verified         {date, source} for any observed behavior recorded here
+
+<alias>:
+  table: <schema>.<table>
+  grain: "one row per <thing>"
+  partition: {column: <column>, type: date}
+  produced_by: <service>
+  consumed_by:
+    - {name: <consumer>, kind: report, owner: <team>}
+  key_columns: [<column>]
+  unreliable:
+    - {column: <column>, why: "<reason>"}
+  sensitivity: internal
+  retention: "<period>"
+  schema_checked: null
+  verified: null

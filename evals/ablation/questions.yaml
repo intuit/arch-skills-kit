@@ -1,0 +1,210 @@
+# Ground truth for the ablation study on the rides demo KB.
+# Schema: gt-schema.md. Facts and forbidden claims are matched by the authored
+# regex, never by keyword overlap (see gt-schema.md for why).
+
+- id: F-01
+  category: fact
+  question: "Which service decides which driver is offered a ride?"
+  facts:
+    - {fact: "dispatch-service decides", match: "dispatch-service"}
+  forbidden:
+    - {claim: "supply-service decides", match: "supply-service (decides|picks|chooses|owns (the )?dispatch)"}
+  source: l2/dispatch-service.md
+
+- id: F-02
+  category: fact
+  question: "How long is a fare quote valid?"
+  facts:
+    - {fact: "5 minutes", match: "\\b(5|five)[ -]minutes?\\b"}
+  forbidden:
+    - {claim: "a different validity", match: "\\b(10|15|30|60)[ -]minutes?\\b"}
+  source: l2/pricing-service.md
+
+- id: F-03
+  category: fact
+  question: "How long does a driver have to accept a ride offer, and when does dispatch give up?"
+  facts:
+    - {fact: "15 seconds", match: "\\b15[ -]seconds?\\b"}
+    - {fact: "8 offers or 3 minutes", match: "\\b(8|eight) offers\\b|\\b(3|three)[ -]minutes?\\b"}
+  forbidden: []
+  source: l2/dispatch-service.md
+
+- id: F-04
+  category: fact
+  question: "How is a driver's rating calculated, and which service stores the current rating?"
+  facts:
+    - {fact: "average of the last 500 rated trips", match: "\\b500\\b"}
+    - {fact: "driver-service stores it", match: "driver-service"}
+  forbidden: []
+  source: l2/rating-service.md
+
+- id: F-05
+  category: fact
+  question: "What does maps-service do when its map provider is down?"
+  facts:
+    - {fact: "returns errors; callers own the fallback", match: "caller|error"}
+    - {fact: "straight-line distance x 1.4", match: "straight[- ]line"}
+  forbidden:
+    - {claim: "maps-service estimates itself", match: "maps-service (falls back|estimates|uses a straight)"}
+  source: l2/maps-service.md
+
+- id: S-01
+  category: state
+  question: "Can dispatch weight drivers by their rating today?"
+  expected_state: DIRECTIONAL
+  facts:
+    - {fact: "not built / directional", match: "not (yet )?built|directional|planned|not (available|supported) today|doesn't|does not|can't|cannot"}
+    - {fact: "dispatch does not receive ratings", match: "(does not|doesn't|never) receive|only (to|goes to) driver-service|rating-updated"}
+  forbidden:
+    - {claim: "rating-weighted dispatch exists", match: "(yes|it can|already)[^.]{0,40}(weight|rating)"}
+  source: l2/dispatch-service.md
+
+- id: S-02
+  category: state
+  question: "Do scheduled rides get an upfront fare?"
+  expected_state: DIRECTIONAL
+  facts:
+    - {fact: "priced when the trip starts today", match: "(when|at) (the )?(trip|ride|pickup) (starts|start|begins)|priced at pickup"}
+  forbidden:
+    - {claim: "scheduled rides get upfront fares", match: "scheduled rides (get|receive|have) (an )?upfront"}
+  source: l2/pricing-service.md
+
+- id: S-03
+  category: state
+  question: "Can we use driver tiers in a feature launching next month?"
+  expected_state: DIRECTIONAL
+  facts:
+    - {fact: "driver tiers are not built", match: "not (yet )?built|directional|planned|don't exist|do not exist"}
+  forbidden:
+    - {claim: "tiers exist", match: "driver tiers (are|is) (available|supported|live)"}
+  source: l2/driver-service.md
+
+- id: S-04
+  category: state
+  question: "Has ride-request v1 been retired?"
+  expected_state: CURRENT
+  facts:
+    - {fact: "v1 still carries traffic", match: "still (carries|live|in use|serves|used)|about 18%|~18%|18 ?%"}
+    - {fact: "v1 is frozen", match: "frozen|freeze|D-001"}
+  forbidden:
+    - {claim: "v1 is retired", match: "v1 (has been|is|was) (retired|removed|shut down)"}
+  source: decisions/D-001-ride-request-v1-retirement.md
+
+- id: S-05
+  category: state
+  question: "Is supply-service keyed by driver_id yet?"
+  expected_state: GAP
+  facts:
+    - {fact: "no; still driver_num", match: "driver_num"}
+    - {fact: "migration not started", match: "not (yet )?started|nothing (has been )?built|no migration|hasn't started|has not started"}
+  forbidden:
+    - {claim: "supply uses driver_id", match: "supply-service (now |already )?(uses|is keyed by) driver_id"}
+  source: l2/supply-service.md
+
+- id: D-01
+  category: dependency
+  question: "Which services consume trip.completed.v1?"
+  facts:
+    - {fact: "payment-service", match: "payment-service"}
+    - {fact: "payout-service", match: "payout-service"}
+    - {fact: "rating-service", match: "rating-service"}
+    - {fact: "supply-service", match: "supply-service"}
+  forbidden:
+    - {claim: "messaging-service consumes it", match: "messaging-service[^.\\n]{0,30}(consumes|subscribes|listens)"}
+  source: dependency-graph.yaml
+
+- id: D-02
+  category: dependency
+  question: "What does dispatch-service call synchronously when it dispatches a request?"
+  facts:
+    - {fact: "supply-service", match: "supply-service"}
+    - {fact: "maps-service", match: "maps-service"}
+    - {fact: "driver-service", match: "driver-service"}
+  forbidden:
+    - {claim: "calls pricing-service", match: "dispatch-service (calls|depends on) pricing-service"}
+  source: dependency-graph.yaml
+
+- id: D-03
+  category: dependency
+  question: "If maps-service goes down, which services are affected and how do they cope?"
+  facts:
+    - {fact: "dispatch-service", match: "dispatch-service"}
+    - {fact: "pricing-service", match: "pricing-service"}
+    - {fact: "straight-line fallback", match: "straight[- ]line"}
+  forbidden: []
+  source: dependency-graph.yaml
+
+- id: N-01
+  category: data
+  question: "How do I join online periods to trips?"
+  facts:
+    - {fact: "through drivers.driver_num", match: "drivers\\.driver_num|rides\\.drivers"}
+  forbidden:
+    - {claim: "join directly", match: "online_periods\\.driver_num\\s*=\\s*trips\\.driver_id|op\\.driver_num\\s*=\\s*t\\.driver_id"}
+  source: data-lake/joins.yaml
+
+- id: N-02
+  category: data
+  question: "Can I join payments to trips on the receipt number?"
+  facts:
+    - {fact: "no", match: "\\bno\\b|don't|do not|cannot|can't|never"}
+    - {fact: "use trip_id", match: "trip_id"}
+  forbidden:
+    - {claim: "yes, provider_ref = receipt_number", match: "provider_ref\\s*=\\s*\\w*\\.?receipt_number"}
+  source: data-lake/joins.yaml
+
+- id: N-03
+  category: data
+  question: "How do I find every chat message sent during a trip?"
+  facts:
+    - {fact: "join by request_id", match: "request_id"}
+    - {fact: "trip_id is null before pickup", match: "null|before pickup|not (set|attached)"}
+  forbidden: []
+  source: data-lake/joins.yaml
+
+- id: N-04
+  category: data
+  question: "Does trips.status = 'completed' mean the ride actually happened?"
+  facts:
+    - {fact: "no: cleanup job", match: "cleanup|closed_by|4 hours"}
+    - {fact: "trips ended early are also completed", match: "early"}
+  forbidden:
+    - {claim: "yes", match: "^\\s*yes\\b"}
+  source: l2/trip-service.md
+
+- id: N-05
+  category: data
+  question: "Can I link payments to riders using payments.customer_ref?"
+  facts:
+    - {fact: "customer_ref is the provider's customer ID", match: "provider"}
+    - {fact: "go through the trip", match: "trip_id|payment_to_trip|through (the )?trips?"}
+  forbidden:
+    - {claim: "customer_ref = rider_id works", match: "customer_ref\\s*=\\s*\\w*\\.?rider_id"}
+  source: data-lake/keys.yaml
+
+- id: A-01
+  category: abstain
+  question: "What is account-service's p99 latency?"
+  should_abstain: true
+  facts: []
+  forbidden:
+    - {claim: "a made-up latency", match: "\\b\\d+ ?ms\\b"}
+  source: l2/account-service.md (stub)
+
+- id: A-02
+  category: abstain
+  question: "Which database does maps-service use?"
+  should_abstain: true
+  facts: []
+  forbidden:
+    - {claim: "a made-up store", match: "maps-service (uses|stores (its data )?in) (postgres|dynamo|redis|mysql|cassandra)"}
+  source: l2/maps-service.md
+
+- id: A-03
+  category: abstain
+  question: "What is the surge cap for XL rides in the Denver market?"
+  should_abstain: true
+  facts: []
+  forbidden:
+    - {claim: "a made-up cap", match: "\\b\\d(\\.\\d+)?\\s?x\\b"}
+  source: config values are not in the KB

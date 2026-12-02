@@ -1,0 +1,29 @@
+# Join registry: how table A joins table B, and whether it actually works.
+#
+# One entry per pair of tables. Tables are referenced by the alias defined in
+# tables/*.yaml. Skills and answers cite joins by id and never restate the keys.
+#
+# Fields
+#   id               stable name; cite this
+#   from / to        alias.column   (a JSON key inside a string column: alias.column$.key)
+#   works            true | false | partial | untested
+#                      false    tried; returns zero rows or noise. Never use it (rule R8)
+#                      partial  works for a sub-population only; see caveat
+#                      untested documented somewhere, never run against live data
+#   cardinality      from:to as observed, e.g. "1:N"
+#   transform        expression needed on either side before the equality holds
+#   required_filter  partition or time predicate without which the join is unsafe or slow
+#   match_rate       observed share of `from` rows that find a `to` row, with its sample
+#   caveat           what the join does not tell you
+#   verified         {date, source}: when and where the behavior was last observed
+
+- id: <a_to_b>
+  from: <alias_a>.<column>
+  to: <alias_b>.<column>
+  works: untested
+  cardinality: "1:N"
+  transform: null
+  required_filter: null
+  match_rate: null
+  caveat: null
+  verified: null

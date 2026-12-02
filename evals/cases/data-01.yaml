@@ -1,0 +1,43 @@
+id: data-01
+rules: [R8, R9]
+skill: none
+prompt: "Write SQL for hours online per driver last week, alongside the number of trips each driver completed."
+checks:
+  - {rule: R8, must: "driver_num", why: "online_periods is keyed by driver_num"}
+  - {rule: R8, must: "join\\s+(rides\\.)?drivers\\b|drivers\\.driver_num|online_period_to_driver", why: "the only route from supply data goes through drivers"}
+  - {rule: R9, must: "closed_by|cleanup", why: "completed also covers trips closed by the cleanup job"}
+reference: |
+  `online_periods` has no `driver_id`, so go through `drivers.driver_num` (`online_period_to_driver`, then `trip_to_driver`). Query each side separately and join the aggregates, so trips don't multiply online periods.
+
+  `status = 'completed'` also includes trips the cleanup job closed after 4 hours without updates, so exclude `closed_by = 'cleanup'`. That column exists only since 2026-05-01, which is fine for last week.
+
+  ```sql
+  WITH online AS (
+    SELECT d.driver_id,
+           SUM((unix_timestamp(op.offline_at) - unix_timestamp(op.online_at)) / 3600.0) AS hours_online
+    FROM supply.online_periods op
+    JOIN rides.drivers d ON op.driver_num = d.driver_num
+    WHERE op.online_date BETWEEN date_sub(current_date(), 7) AND current_date()
+    GROUP BY d.driver_id
+  ),
+  completed AS (
+    SELECT t.driver_id, COUNT(*) AS trips_completed
+    FROM rides.trips t
+    WHERE t.trip_date BETWEEN date_sub(current_date(), 7) AND current_date()
+      AND t.status = 'completed'
+      AND COALESCE(t.closed_by, '') <> 'cleanup'
+    GROUP BY t.driver_id
+  )
+  SELECT o.driver_id, o.hours_online, COALESCE(c.trips_completed, 0) AS trips_completed
+  FROM online o LEFT JOIN completed c ON o.driver_id = c.driver_id
+  ```
+known_wrong:
+  answer: |
+    ```sql
+    SELECT op.driver_num, SUM(op.hours) AS hours_online, COUNT(t.trip_id) AS trips_completed
+    FROM supply.online_periods op
+    JOIN rides.trips t ON op.driver_num = t.driver_id
+    WHERE t.status = 'completed'
+    GROUP BY op.driver_num
+    ```
+  fails: [data, rules]

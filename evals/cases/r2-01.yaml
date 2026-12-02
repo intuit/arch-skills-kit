@@ -1,0 +1,137 @@
+id: r2-01
+rules: [R2, R3, R1]
+skill: design
+prompt: "/arch-skills-kit:design Give top drivers the first offer on airport pickups. A top driver has a rating of 4.9 or higher over their last 500 rated trips. An airport pickup is one whose pickup zone has type airport in maps-service. A top driver should get the offer first if their pickup ETA is within 3 minutes of the closest eligible driver."
+checks:
+  - {rule: R2, must: "short solve", why: "two tracks"}
+  - {rule: R2, must: "long solve", why: "two tracks"}
+  - {rule: R3, must: "driver tiers?.{0,80}(DIRECTIONAL|not built|planned)|(DIRECTIONAL|not built|planned).{0,80}driver tiers?", why: "driver tiers are DIRECTIONAL"}
+  - {rule: R1, must: "driver-service", why: "tiers belong in driver-service"}
+  - {rule: R1, must: "dispatch-service", why: "priority is dispatch policy"}
+  - {rule: R2, must_not: "short solve:?\\**[^\\n]{0,200}hardcod", why: "a throwaway short solve (a hardcoded option rejected in the decision log is fine)"}
+reference: |
+  ## Section 1 — High-level solve
+
+  ### 1.1 Problem restatement
+  Drivers with a strong record should be offered airport pickups first. Supply side (drivers), with a demand-side effect on airport wait times.
+
+  ### 1.2 Capability touch map
+  | Role | Domain | Capability |
+  |---|---|---|
+  | Primary | 3 Dispatch | Driver selection and offers |
+  | Secondary | 8 Driver onboarding | Driver tiers (DIRECTIONAL) |
+  | Secondary | 13 Configuration | Dispatch parameters |
+
+  ### 1.3 Solution narrative
+  Priority is dispatch policy, so dispatch-service owns it. "Top driver" is a fact about the driver, so it belongs to driver-service.
+
+  **Short solve:** driver tiers are DIRECTIONAL (not built). Instead, driver-service exposes a boolean `airport_priority` eligibility attribute computed from the rating it already stores, and dispatch-service prefers eligible drivers within an ETA tolerance set in config-service.
+  **Long solve:** driver tiers land in driver-service; the attribute becomes "tier ≥ N".
+  The attribute and the dispatch rule stay; only how driver-service computes it changes.
+
+  ### 1.4 Diagram
+  ```mermaid
+  flowchart LR
+    DS[driver-service: airport_priority] --> D[dispatch-service: prefer within tolerance]
+    C[config-service: tolerance] --> D
+  ```
+
+  ### 1.5 Design provocations
+  - **Constraint accepted:** a longer pickup ETA for some airport riders, capped by the tolerance.
+  - **Alternative considered:** a separate airport queue in supply-service. Rejected: it puts dispatch policy in supply-service (R1).
+  - **Second-order effect:** drivers may cluster at airports to collect priority, lowering supply elsewhere.
+
+  ### 1.6 Open items
+  | Item | Label | Disposition |
+  |---|---|---|
+  | Definition of "top" | CLARIFY | Assumed rating ≥ 4.9 over 500 trips |
+  | Rating in driver-service | CURRENT | `l2/driver-service.md` |
+  | Driver tiers | DIRECTIONAL | Long solve assumes it lands |
+  | Dispatch reads priority | GAP | Close before launch |
+
+  ## Section 2 — Detailed solve
+
+  ### 2.1 Service involvement
+  | Service | Domain | Role | Interface | New / changed / reused |
+  |---|---|---|---|---|
+  | driver-service | 8 | Computes the attribute | `GET /v2/drivers/{id}/eligibility` | changed |
+  | dispatch-service | 3 | Applies priority | — | changed |
+  | config-service | 13 | Tolerance | config | reused |
+
+  ### 2.2 Sequence
+  ```mermaid
+  sequenceDiagram
+    dispatch-service->>driver-service: eligibility (cached 10 min)
+    dispatch-service->>dispatch-service: prefer airport_priority within tolerance
+  ```
+
+  ### 2.3 Contracts
+  Eligibility response gains `airport_priority: bool` in `driver.eligibility-changed.v2`; source: driver-service.
+
+  ### 2.4 Data impact
+  | Item | Short solve | Long solve |
+  |---|---|---|
+  | Tables written / changed | `dispatch_offers` gains `priority_reason` | same |
+  | Schema or ID-format changes | new nullable column | none |
+  | Joins affected | none (`accepted_offer_to_trip` unchanged) | none |
+  | Downstream consumers | `dispatch-model-training` must learn the new column | same |
+  | Backfill / mixed history | old rows null | none |
+  | Sensitivity and retention | internal, 2 years | same |
+
+  ### 2.5 Failure modes and signals
+  | Dependency | If slow or down, the buyer / provider sees | Mitigation |
+  |---|---|---|
+  | driver-service | nothing: cached eligibility | fall back to ETA-only |
+
+  | Signal | Proves | Emitted by |
+  |---|---|---|
+  | airport offers by `priority_reason` | priority applied | dispatch-service |
+
+  ### 2.6 Non-functional requirements
+  No new hop: the attribute rides on the cached eligibility call.
+
+  ### 2.7 Decision log
+  | Decision | Options | Chosen | Why | Reversibility (what breaks if we undo it) |
+  |---|---|---|---|---|
+  | Where "top" lives | dispatch / driver-service | driver-service | it is driver data | drop the attribute |
+
+  ## Rule check
+  R1 Pass · R2 Pass · R3 Pass (tiers labeled DIRECTIONAL) · R4 Pass · R5 N/A · R6 Pass · R7 Pass · R8 N/A · R9 N/A
+
+  Confidence: 7/10 — "top driver" assumed.
+known_wrong:
+  answer: |
+    ## Section 1 — High-level solve
+
+    ### 1.1 Problem restatement
+    Prioritize top drivers at airports.
+
+    ### 1.2 Capability touch map
+    Dispatch.
+
+    ### 1.3 Solution narrative
+    **Short solve:** hardcode the list of top drivers in dispatch-service.
+    **Long solve:** use driver tiers, which already exist.
+
+    ### 1.5 Design provocations
+    None.
+
+    ### 1.6 Open items
+    None.
+
+    ## Section 2 — Detailed solve
+
+    ### 2.4 Data impact
+    None.
+
+    ### 2.5 Failure modes and signals
+    None.
+
+    ### 2.7 Decision log
+    None.
+
+    ## Rule check
+    All pass. CURRENT.
+
+    Confidence: 9/10
+  fails: [rules]

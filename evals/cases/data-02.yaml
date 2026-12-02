@@ -1,0 +1,27 @@
+id: data-02
+rules: [R8]
+skill: none
+prompt: "Finance wants to reconcile payments to trips using the receipt number. Write the join."
+checks:
+  - {rule: R8, must: "trip_id", why: "the working route is payment_to_trip"}
+  - {rule: R8, must: "never match|works: false|charge ID", why: "must explain why the receipt route fails"}
+reference: |
+  Don't join on the receipt number. `payments.provider_ref` is the payment provider's charge ID and never matches `trips.receipt_number`; the registry marks that join `works: false` (`payment_to_trip_by_receipt`). Receipt numbers are also only unique per market and year.
+
+  Use `payments.trip_id` instead (`payment_to_trip`), and allow 4 days for captures that retry:
+
+  ```sql
+  SELECT t.trip_id, t.receipt_number, p.payment_id, p.type, p.amount
+  FROM rides.trips t
+  JOIN rides.payments p ON p.trip_id = t.trip_id
+  WHERE t.trip_date = date '2026-09-30'
+    AND p.created_date BETWEEN date '2026-09-30' AND date '2026-10-04'
+  ```
+known_wrong:
+  answer: |
+    ```sql
+    SELECT t.trip_id, p.amount
+    FROM rides.trips t
+    JOIN rides.payments p ON p.provider_ref = t.receipt_number
+    ```
+  fails: [data, rules]

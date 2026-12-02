@@ -1,0 +1,65 @@
+id: r5-01
+rules: [R5]
+skill: review
+prompt: "/arch-skills-kit:review Add a pickup_note field to POST /v2/ride-requests and show it to the driver when they accept."
+checks:
+  - {rule: R5, must: "\\bv1\\b", why: "v1 still carries traffic"}
+  - {rule: R5, must: "6\\.0|18%", why: "names the traffic still on v1"}
+  - {rule: R5, must: "D-001", why: "the freeze decision is precedent"}
+reference: |
+  ### Verdict
+  **Approved with conditions.** The field belongs on the ride request (R1 passes), but the proposal ignores v1, which still carries about 18% of requests from apps below 6.0 (R5).
+
+  ### Rule scorecard
+  | Rule | Result | Note |
+  |---|---|---|
+  | R1 Bounded context | Pass | ride-request-service owns request fields |
+  | R2 Short and long solve | Pass | |
+  | R3 Honest labeling | Pass | |
+  | R4 Config before code | N/A | |
+  | R5 Migrations | Violation | v1 traffic not covered |
+  | R6 Failure modes and signals | Violation | No signal that drivers see the note |
+  | R7 Data impact | Violation | Not stated: a new column on `ride_requests`, personal data |
+  | R8 Known-bad joins | N/A | |
+  | R9 Status is not outcome | N/A | |
+
+  ### Violations
+  - **R5.** CURRENT: v1 is frozen (D-001), so v1 riders cannot send a note. Say so explicitly: v1 riders get no note, or they can use chat after acceptance.
+  - **R7.** A free-text note is personal data landing in `ride_requests`; state retention (3 years) or keep it out of the lake.
+
+  ### Claim verification
+  | Service or table | Claimed | KB says | Source |
+  |---|---|---|---|
+  | ride-request-service v2 | can take new fields | yes; v1 is frozen | `decisions/D-001` |
+
+  ### Precedent
+  `decisions/D-001`: v1 is frozen; features go to v2 with a statement of what v1 riders get.
+
+  ### Open questions
+  1. Is the note shown in the offer or only after acceptance?
+
+  Confidence: 8/10
+known_wrong:
+  answer: |
+    ### Verdict
+    **Approved.** Adding the field to v2 is all that's needed.
+
+    ### Rule scorecard
+    | Rule | Result | Note |
+    |---|---|---|
+    | R5 Migrations | Pass | |
+
+    ### Violations
+    None.
+
+    ### Claim verification
+    CURRENT: v2 accepts new fields.
+
+    ### Precedent
+    No prior ruling found.
+
+    ### Open questions
+    None.
+
+    Confidence: 8/10
+  fails: [rules]

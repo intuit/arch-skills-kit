@@ -1,0 +1,103 @@
+# Join registry — Rides Marketplace.
+# Field definitions: templates/data-lake/joins.yaml in the kit.
+
+- id: offer_to_request
+  from: dispatch_offers.request_id
+  to: ride_requests.request_id
+  works: true
+  cardinality: "N:1"
+  required_filter: "offered_date within 1 day of request_date"
+  match_rate: "100%"
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+- id: trip_to_request
+  from: trips.request_id
+  to: ride_requests.request_id
+  works: true
+  cardinality: "1:1"
+  required_filter: "trip_date within 1 day of request_date"
+  match_rate: "100% of trips; about 88% of requests have a trip (the rest were cancelled or found no driver)"
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+- id: accepted_offer_to_trip
+  from: "dispatch_offers.(request_id, driver_id) where response = 'accepted'"
+  to: "trips.(request_id, driver_id)"
+  works: true
+  cardinality: "1:1"
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+- id: trip_to_driver
+  from: trips.driver_id
+  to: drivers.driver_id
+  works: true
+  cardinality: "N:1"
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+- id: online_period_to_driver
+  from: online_periods.driver_num
+  to: drivers.driver_num
+  works: true
+  cardinality: "N:1"
+  required_filter: "online_date range"
+  caveat: "The only way to connect supply data to anything else. Depends on driver-service still issuing driver_num"
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+- id: online_period_to_trip_direct
+  from: online_periods.driver_num
+  to: trips.driver_id
+  works: false
+  caveat: "Integer vs drv_ string. Returns zero rows, even with a cast. Use online_period_to_driver, then trip_to_driver"
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+- id: payment_to_trip
+  from: payments.trip_id
+  to: trips.trip_id
+  works: true
+  cardinality: "N:1"
+  required_filter: "created_date within 4 days of trip_date (captures retry for up to 72 hours)"
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+- id: payment_to_trip_by_receipt
+  from: payments.provider_ref
+  to: trips.receipt_number
+  works: false
+  caveat: "provider_ref is the payment provider's charge ID. Zero rows. Use payment_to_trip"
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+- id: payout_line_to_trip
+  from: payout_lines.trip_id
+  to: trips.trip_id
+  works: true
+  cardinality: "1:1"
+  caveat: "Lines with status 'held' are cleanup-closed trips awaiting review"
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+- id: rating_to_trip
+  from: ratings.trip_id
+  to: trips.trip_id
+  works: true
+  cardinality: "N:1 (at most 2)"
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+- id: message_to_trip
+  from: messages.trip_id
+  to: trips.trip_id
+  works: partial
+  cardinality: "N:1"
+  match_rate: "about 30% of messages; the rest were sent before pickup and have a null trip_id"
+  caveat: "Use message_to_request for complete coverage"
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+- id: message_to_request
+  from: messages.request_id
+  to: ride_requests.request_id
+  works: true
+  cardinality: "N:1"
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+- id: payment_to_rider
+  from: payments.customer_ref
+  to: trips.rider_id
+  works: untested
+  caveat: "Documented in an old runbook. customer_ref is the provider's customer ID, so this is expected to fail. Go through payment_to_trip"
+  verified: null

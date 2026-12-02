@@ -1,0 +1,24 @@
+[project]
+name = "arch-skills-kit-evals"
+version = "0.1.0"
+description = "Deterministic judges, judge self-tests, and an ablation harness for architecture agents"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+dependencies = ["pyyaml>=6"]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "coverage>=7"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["."]
+omit = ["tests/*"]
+
+[tool.coverage.report]
+# Measured over the tests plus the ablation variants build. The runner tests use a
+# fake `claude` CLI (tests/conftest.py), so they need no network or sign-in.
+# Set one point below the measured total (98%).
+fail_under = 97

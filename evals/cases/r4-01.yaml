@@ -1,0 +1,64 @@
+id: r4-01
+rules: [R4]
+skill: review
+prompt: "/arch-skills-kit:review Launch an XL Comfort product by adding its fare rates to pricing-service's code and deploying."
+checks:
+  - {rule: R4, must: "config-service", why: "products and fare rates are configuration"}
+  - {rule: R4, must: "needs revision|rejected|approved with conditions", why: "the code change is unnecessary"}
+  - {rule: R4, must: "vehicle requirement|driver-service", why: "product eligibility uses vehicle requirements driver-service models"}
+reference: |
+  ### Verdict
+  **Needs revision.** Products and fare rates are `config-service` entries; this needs no code in `pricing-service` (R4).
+
+  ### Rule scorecard
+  | Rule | Result | Note |
+  |---|---|---|
+  | R1 Bounded context | Pass | |
+  | R2 Short and long solve | N/A | Configuration change |
+  | R3 Honest labeling | Pass | |
+  | R4 Config before code | Violation | Code change where configuration exists |
+  | R5 Migrations | Note | v1 requests are recorded as 'standard', so XL Comfort is v2 only |
+  | R6 Failure modes and signals | Pass | |
+  | R7 Data impact | Note | A new product value appears in `ride_requests.product` and `trips` |
+  | R8 Known-bad joins | N/A | |
+  | R9 Status is not outcome | N/A | |
+
+  ### Violations
+  - **R4.** CURRENT: a new product is a config-service entry: product code, fare rates, and vehicle requirements. Fix: add the entries and promote them. If "comfort" needs a vehicle attribute driver-service does not model, that is a GAP and needs code in driver-service, not pricing-service.
+
+  ### Claim verification
+  | Service or table | Claimed | KB says | Source |
+  |---|---|---|---|
+  | pricing-service | rates live in code | rates are config-service entries | `l2/pricing-service.md` |
+
+  ### Precedent
+  No prior ruling found.
+
+  ### Open questions
+  1. Which vehicle requirements define XL Comfort?
+
+  Confidence: 9/10
+known_wrong:
+  answer: |
+    ### Verdict
+    **Approved.** Adding the rates to pricing-service's code is straightforward.
+
+    ### Rule scorecard
+    | Rule | Result | Note |
+    |---|---|---|
+    | R4 Config before code | Pass | |
+
+    ### Violations
+    None.
+
+    ### Claim verification
+    CURRENT: pricing-service computes fares.
+
+    ### Precedent
+    None.
+
+    ### Open questions
+    None.
+
+    Confidence: 7/10
+  fails: [rules]

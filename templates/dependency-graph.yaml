@@ -1,0 +1,27 @@
+# Service and data dependency graph.
+#
+# Agents search this file for a name; they never load it whole. Keep one entry per
+# service. Reverse edges ("who depends on me") are found by searching for the
+# service name in other entries' depends_on, so they are not duplicated here.
+#
+# Fields
+#   domain         the L1 domain number and name
+#   owner          owning team
+#   depends_on     services, events, or config this service needs
+#     target       service name, event name, or config key
+#     interface    rest | event | sdk | config
+#     critical_path true when a user is waiting on this call
+#     fallback     what happens when the target is slow or down (omit if none)
+#   writes         data-lake table aliases this service produces
+#   reads          data-lake table aliases this service reads (rare; services
+#                  normally call the owner, see rule R1)
+
+services:
+  <service-name>:
+    domain: "<n> <Domain>"
+    owner: <team>
+    depends_on:
+      - {target: <other-service>, interface: rest, critical_path: true, fallback: "<behavior>"}
+      - {target: <event.name.v1>, interface: event, critical_path: false}
+    writes: [<table_alias>]
+    reads: []

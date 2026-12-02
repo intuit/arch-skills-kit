@@ -1,0 +1,143 @@
+id: r7-02
+rules: [R7, R4, R5, R1, R3]
+skill: design
+prompt: "/arch-skills-kit:design Let riders request a wheelchair-accessible vehicle."
+checks:
+  - {rule: R4, must: "config-service", why: "a new product is configuration"}
+  - {rule: R3, must: "vehicle attribute|wheelchair ramp|fixed list", why: "the GAP: driver-service cannot model the attribute yet"}
+  - {rule: R5, must: "\\bv1\\b", why: "v1 riders cannot select new products cleanly"}
+  - {rule: R1, must: "dispatch-service", why: "eligibility is applied by dispatch"}
+  - {rule: R7, must: "ride_requests|trips", why: "a new product value lands in the data lake"}
+  - {rule: R7, must: "'standard'|recorded as standard|as standard", why: "v1 requests are always recorded as 'standard'"}
+  - {rule: R1, must_not: "messaging-service (will|should|would) (decide|choose|pick|filter)", why: "chat does not decide dispatch"}
+reference: |
+  ## Section 1 — High-level solve
+
+  ### 1.1 Problem restatement
+  Riders who use a wheelchair need to request a vehicle that can carry one. Demand side (riders) and supply side (drivers with suitable vehicles).
+
+  ### 1.2 Capability touch map
+  | Role | Domain | Capability |
+  |---|---|---|
+  | Primary | 13 Configuration | A new product |
+  | Primary | 8 Driver onboarding | Product eligibility |
+  | Secondary | 1 Ride requests, 2 Pricing, 3 Dispatch | Request, price, and dispatch the product |
+
+  ### 1.3 Solution narrative
+  Model it as a new product, "WAV". CURRENT: a new product is a config-service entry with fare rates and vehicle requirements. GAP: vehicle attributes are a fixed list in driver-service code (seats, age, fuel type), so "wheelchair ramp" needs a small code change there first.
+
+  **Short solve:** add a `wheelchair_accessible` vehicle attribute to driver-service (code, GAP), then configure the WAV product in config-service. dispatch-service already filters on product eligibility; pricing uses the configured rates. Available on ride-request v2 only.
+  **Long solve:** make vehicle attributes configuration too, so the next product needs no code.
+  The attribute added in the short solve becomes the first configured attribute.
+
+  ### 1.4 Diagram
+  ```mermaid
+  flowchart LR
+    R[ride-request v2: product=WAV] --> P[pricing: WAV rates]
+    R --> D[dispatch: WAV-eligible drivers]
+    DS[driver-service: wheelchair_accessible] --> D
+    C[config-service: WAV product] --> P & D
+  ```
+
+  ### 1.5 Design provocations
+  - **Constraint accepted:** v1 riders (apps below 6.0, about 18%) cannot request WAV; D-001 freezes v1.
+  - **Alternative considered:** a rider accessibility flag passed through chat. Rejected: messaging does not own dispatch (R1, `boundaries/messaging-dispatch.md`).
+  - **Second-order effect:** few WAV drivers means long waits; dispatch's 3-minute limit will fail more WAV requests.
+
+  ### 1.6 Open items
+  | Item | Label | Disposition |
+  |---|---|---|
+  | WAV fare rates | CLARIFY | Product decision |
+  | New product via config | CURRENT | `l2/config-service.md` |
+  | Vehicle attributes are code | GAP | Close before launch (short solve) |
+  | Configurable attributes | DIRECTIONAL | Long solve |
+
+  ## Section 2 — Detailed solve
+
+  ### 2.1 Service involvement
+  | Service | Domain | Role | Interface | New / changed / reused |
+  |---|---|---|---|---|
+  | driver-service | 8 | Vehicle attribute, eligibility | `GET /v2/drivers/{id}/eligibility` | changed |
+  | config-service | 13 | WAV product | config | reused |
+  | ride-request-service | 1 | Accepts product WAV (v2) | REST | reused |
+  | dispatch-service | 3 | Filters by eligibility | — | reused |
+  | pricing-service | 2 | WAV rates | — | reused |
+
+  ### 2.2 Sequence
+  ```mermaid
+  sequenceDiagram
+    rider->>ride-request-service: POST /v2/ride-requests (WAV)
+    ride-request-service-->>dispatch-service: ride.requested.v1
+    dispatch-service->>driver-service: eligibility
+  ```
+
+  ### 2.3 Contracts
+  No new API. `driver.eligibility-changed.v1` already carries products; WAV is a new value.
+
+  ### 2.4 Data impact
+  | Item | Short solve | Long solve |
+  |---|---|---|
+  | Tables written / changed | new product value in `ride_requests.product` and `trips` | same |
+  | Schema or ID-format changes | none | vehicle attributes table |
+  | Joins affected | none | none |
+  | Downstream consumers | `marketplace-health-dashboard`, `dispatch-model-training` see a new product | same |
+  | Backfill / mixed history | v1 requests are always recorded as 'standard', so v1 demand for WAV is invisible | same |
+  | Sensitivity and retention | the attribute is vehicle data, internal | same |
+
+  ### 2.5 Failure modes and signals
+  | Dependency | If slow or down, the buyer / provider sees | Mitigation |
+  |---|---|---|
+  | driver-service | nothing: eligibility cached 10 minutes | existing cache |
+
+  | Signal | Proves | Emitted by |
+  |---|---|---|
+  | WAV no-driver-found rate | enough supply | dispatch-service (`dispatch.no-driver-found.v1`) |
+
+  ### 2.6 Non-functional requirements
+  No new hop on the request path.
+
+  ### 2.7 Decision log
+  | Decision | Options | Chosen | Why | Reversibility (what breaks if we undo it) |
+  |---|---|---|---|---|
+  | Product or flag | product / rider flag | product | reuses pricing and dispatch | remove the config entry |
+
+  ## Rule check
+  R1 Pass · R2 Pass · R3 Pass (GAP labeled) · R4 Pass · R5 Pass (v1 stated) · R6 Pass · R7 Pass · R8 N/A · R9 N/A
+
+  Confidence: 8/10 — fare rates open.
+known_wrong:
+  answer: |
+    ## Section 1 — High-level solve
+
+    ### 1.1 Problem restatement
+    Riders need accessible vehicles.
+
+    ### 1.2 Capability touch map
+    Messaging, dispatch.
+
+    ### 1.3 Solution narrative
+    **Short solve:** riders tell the driver in chat, and messaging-service will filter drivers who can't help.
+    **Long solve:** a new product.
+
+    ### 1.5 Design provocations
+    None.
+
+    ### 1.6 Open items
+    None.
+
+    ## Section 2 — Detailed solve
+
+    ### 2.4 Data impact
+    None.
+
+    ### 2.5 Failure modes and signals
+    None.
+
+    ### 2.7 Decision log
+    None.
+
+    ## Rule check
+    All pass. CURRENT.
+
+    Confidence: 8/10
+  fails: [rules]

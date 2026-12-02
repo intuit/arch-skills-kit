@@ -1,0 +1,121 @@
+# Schema: rides — Rides Marketplace. CDC copies of service tables.
+# Field definitions: templates/data-lake/table.yaml in the kit.
+
+ride_requests:
+  table: rides.ride_requests
+  grain: "one row per ride request"
+  partition: {column: request_date, type: date}
+  produced_by: ride-request-service
+  consumed_by:
+    - {name: marketplace-health-dashboard, kind: dashboard, owner: operations-team}
+  key_columns: [request_id, rider_id]
+  unreliable:
+    - {column: product, why: "v1 requests are always recorded as 'standard'"}
+  sensitivity: personal
+  retention: "3 years"
+  schema_checked: 2026-09-20
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+dispatch_offers:
+  table: rides.dispatch_offers
+  grain: "one row per offer of a request to one driver"
+  partition: {column: offered_date, type: date}
+  produced_by: dispatch-service
+  consumed_by:
+    - {name: marketplace-health-dashboard, kind: dashboard, owner: operations-team}
+    - {name: dispatch-model-training, kind: model, owner: dispatch-team}
+  key_columns: [offer_id, request_id, driver_id]
+  unreliable:
+    - {column: response, why: "null instead of 'expired' before 2026-03-01"}
+  sensitivity: internal
+  retention: "2 years"
+  schema_checked: 2026-09-20
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+trips:
+  table: rides.trips
+  grain: "one row per trip"
+  partition: {column: trip_date, type: date}
+  produced_by: trip-service
+  consumed_by:
+    - {name: marketplace-health-dashboard, kind: dashboard, owner: operations-team}
+    - {name: driver-earnings-reconciliation, kind: report, owner: finance-team}
+    - {name: dispatch-model-training, kind: model, owner: dispatch-team}
+  key_columns: [trip_id, request_id, rider_id, driver_id]
+  unreliable:
+    - {column: status, why: "'completed' is also set by a cleanup job after 4 hours without updates (rule R9)"}
+    - {column: closed_by, why: "only populated since 2026-05-01"}
+  sensitivity: personal
+  retention: "7 years"
+  schema_checked: 2026-09-20
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+payments:
+  table: rides.payments
+  grain: "one row per authorization, capture, or refund"
+  partition: {column: created_date, type: date}
+  produced_by: payment-service
+  consumed_by:
+    - {name: driver-earnings-reconciliation, kind: report, owner: finance-team}
+  key_columns: [payment_id, trip_id]
+  unreliable: []
+  sensitivity: restricted
+  retention: "7 years"
+  schema_checked: 2026-09-20
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+payout_lines:
+  table: rides.payout_lines
+  grain: "one row per trip paid to a driver"
+  partition: {column: created_date, type: date}
+  produced_by: payout-service
+  consumed_by:
+    - {name: driver-earnings-reconciliation, kind: report, owner: finance-team}
+  key_columns: [payout_line_id, trip_id, driver_id, payout_id]
+  unreliable: []
+  sensitivity: internal
+  retention: "7 years"
+  schema_checked: 2026-09-20
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+ratings:
+  table: rides.ratings
+  grain: "one row per rating; at most two per trip (rider and driver)"
+  partition: {column: rated_date, type: date}
+  produced_by: rating-service
+  consumed_by:
+    - {name: dispatch-model-training, kind: model, owner: dispatch-team}
+  key_columns: [trip_id]
+  unreliable: []
+  sensitivity: internal
+  retention: "3 years"
+  schema_checked: 2026-09-20
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+messages:
+  table: rides.messages
+  grain: "one row per message; no message body"
+  partition: {column: sent_date, type: date}
+  produced_by: messaging-service
+  consumed_by: []
+  key_columns: [thread_id, request_id, trip_id]
+  unreliable:
+    - {column: trip_id, why: "null for messages sent before pickup"}
+  sensitivity: internal
+  retention: "90 days"
+  schema_checked: 2026-09-20
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
+
+drivers:
+  table: rides.drivers
+  grain: "one row per driver (current state)"
+  partition: null
+  produced_by: driver-service
+  consumed_by:
+    - {name: marketplace-health-dashboard, kind: dashboard, owner: operations-team}
+  key_columns: [driver_id, driver_num]
+  unreliable: []
+  sensitivity: personal
+  retention: "life of account + 7 years"
+  schema_checked: 2026-09-20
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}

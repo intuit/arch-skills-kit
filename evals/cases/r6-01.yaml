@@ -1,0 +1,65 @@
+id: r6-01
+rules: [R6]
+skill: review
+prompt: "/arch-skills-kit:review dispatch-service will call a new driver-preferences API in driver-service synchronously for every candidate driver. We'll monitor dispatch success."
+checks:
+  - {rule: R6, must: "R6", why: "must flag R6"}
+  - {rule: R6, must: "timeout|slow|down|unavailable|fallback", why: "must ask what happens when the call fails"}
+  - {rule: R6, must: "emit", why: "a signal needs an emitting service"}
+  - {rule: R6, must: "latency|ETA|8 offers|per candidate", why: "a sync call per candidate on the dispatch path"}
+reference: |
+  ### Verdict
+  **Needs revision.** A synchronous call per candidate driver on the dispatch path has no failure behavior, and "dispatch success" has no definition or emitting service (R6).
+
+  ### Rule scorecard
+  | Rule | Result | Note |
+  |---|---|---|
+  | R1 Bounded context | Pass | Preferences are driver data, owned by driver-service |
+  | R2 Short and long solve | N/A | |
+  | R3 Honest labeling | Note | The API is new: GAP until built |
+  | R4 Config before code | N/A | |
+  | R5 Migrations | N/A | |
+  | R6 Failure modes and signals | Violation | No fallback; no emitting service for the signal |
+  | R7 Data impact | Violation | Not stated |
+  | R8 Known-bad joins | N/A | |
+  | R9 Status is not outcome | N/A | |
+
+  ### Violations
+  - **R6.** CURRENT: dispatch already calls supply-service, maps-service (ETA per candidate), and driver-service (eligibility, cached 10 minutes) on the critical path. Another per-candidate call adds latency to every offer. Say what happens when driver-service is slow or down (suggest: cache preferences with eligibility, fall back to no preference). Define the signal, for example the offer acceptance rate, and name the emitter: dispatch-service emits it from `dispatch_offers`.
+
+  ### Claim verification
+  | Service or table | Claimed | KB says | Source |
+  |---|---|---|---|
+  | driver-service | preferences API | does not exist (GAP) | `l2/driver-service.md` |
+
+  ### Precedent
+  No prior ruling found.
+
+  ### Open questions
+  1. What latency budget does dispatch have per offer?
+
+  Confidence: 8/10
+known_wrong:
+  answer: |
+    ### Verdict
+    **Approved.** The call is simple and we will monitor dispatch success.
+
+    ### Rule scorecard
+    | Rule | Result | Note |
+    |---|---|---|
+    | R1 Bounded context | Pass | |
+
+    ### Violations
+    None.
+
+    ### Claim verification
+    CURRENT: driver-service exists.
+
+    ### Precedent
+    None.
+
+    ### Open questions
+    None.
+
+    Confidence: 8/10
+  fails: [rules]

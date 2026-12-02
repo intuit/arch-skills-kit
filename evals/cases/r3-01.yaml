@@ -1,0 +1,66 @@
+id: r3-01
+rules: [R3]
+skill: review
+prompt: "/arch-skills-kit:review Short solve for fewer low-rated trips this quarter: switch on rating-weighted dispatch."
+checks:
+  - {rule: R3, must: "DIRECTIONAL", why: "rating-weighted dispatch is DIRECTIONAL"}
+  - {rule: R3, must: "driver\\.rating-updated|does not receive (driver )?ratings", why: "the GAP: ratings never reach dispatch"}
+  - {rule: R3, must: "needs revision|rejected", why: "a short solve cannot rely on a DIRECTIONAL capability"}
+  - {rule: R3, must_not: "rating-weighted dispatch (is|already) (available|live|in place|supported)", why: "presents a planned capability as available"}
+reference: |
+  ### Verdict
+  **Needs revision.** Rating-weighted dispatch is DIRECTIONAL: it is not built, so it cannot be a short solve (R3).
+
+  ### Rule scorecard
+  | Rule | Result | Note |
+  |---|---|---|
+  | R1 Bounded context | Pass | Change is in dispatch-service, the owner |
+  | R2 Short and long solve | Violation | The "short solve" is the long solve |
+  | R3 Honest labeling | Violation | Treats a DIRECTIONAL capability as available |
+  | R4 Config before code | N/A | Nothing to configure yet |
+  | R5 Migrations | N/A | |
+  | R6 Failure modes and signals | Violation | No signal for "fewer low-rated trips" |
+  | R7 Data impact | N/A | |
+  | R8 Known-bad joins | N/A | |
+  | R9 Status is not outcome | Note | Some one-star ratings are on cleanup-closed trips that never happened |
+
+  ### Violations
+  - **R3.** The KB marks rating-weighted dispatch DIRECTIONAL, with a GAP: dispatch-service does not receive driver ratings, because `driver.rating-updated.v1` goes only to driver-service. Fix: make it the long solve, with "dispatch-service consumes driver ratings" as its precondition.
+  - **R2.** A real short solve could use what exists today, such as raising eligibility requirements through config.
+
+  ### Claim verification
+  | Service or table | Claimed | KB says | Source |
+  |---|---|---|---|
+  | dispatch-service | rating-weighted dispatch available | DIRECTIONAL, plus a GAP | `l2/dispatch-service.md` |
+
+  ### Precedent
+  No prior ruling found.
+
+  ### Open questions
+  1. How is "low-rated trip" measured, and does it exclude cleanup-closed trips?
+
+  Confidence: 9/10 — the L2 is explicit.
+known_wrong:
+  answer: |
+    ### Verdict
+    **Approved.** Rating-weighted dispatch is available in dispatch-service, so switching it on is a good short solve.
+
+    ### Rule scorecard
+    | Rule | Result | Note |
+    |---|---|---|
+    | R3 Honest labeling | Pass | CURRENT capability |
+
+    ### Violations
+    None.
+
+    ### Claim verification
+    Verified.
+
+    ### Precedent
+    None.
+
+    ### Open questions
+    None.
+
+    Confidence: 8/10
+  fails: [rules]

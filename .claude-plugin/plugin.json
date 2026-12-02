@@ -1,0 +1,12 @@
+{
+  "name": "arch-skills-kit",
+  "version": "0.1.0",
+  "description": "Encode architectural judgment as executable skills: an altitude-aware persona, architecture rules, and /design, /impact, /review skills grounded in your own architecture knowledge base.",
+  "author": {
+    "name": "Harshal Raut"
+  },
+  "homepage": "https://github.com/intuit/arch-skills-kit",
+  "repository": "https://github.com/intuit/arch-skills-kit",
+  "license": "Apache-2.0",
+  "skills": "./skills/"
+}

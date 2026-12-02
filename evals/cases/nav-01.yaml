@@ -1,0 +1,25 @@
+id: nav-01
+rules: [altitude]
+skill: none
+prompt: "What capabilities take part when a rider requests a ride?"
+checks:
+  - {rule: altitude, must: "ride.request", why: "ride requests capability"}
+  - {rule: altitude, must: "pricing|fare", why: "a quote is validated at request time"}
+  - {rule: altitude, must: "dispatch", why: "dispatch picks the driver"}
+  - {rule: altitude, must: "supply|online drivers", why: "dispatch reads driver supply"}
+  - {rule: altitude, must: "trip", why: "the trip starts on acceptance"}
+reference: |
+  Six capabilities take part, in this order:
+
+  1. **Ride requests** (`ride-request-service`) captures pickup, drop-off, and product, and validates the rider's fare quote.
+  2. **Pricing** (`pricing-service`) issued that quote, including the zone's surge multiplier.
+  3. **Dispatch** (`dispatch-service`) picks the driver: the eligible available driver with the lowest pickup ETA.
+  4. **Driver supply** (`supply-service`) tells dispatch which drivers are online and free nearby; **maps and ETAs** (`maps-service`) supply the pickup ETAs.
+  5. **Driver eligibility** (`driver-service`) says which products each driver may serve.
+  6. **Trips** (`trip-service`) creates the trip once a driver accepts.
+
+  Want the service-level flow, or the events between these services?
+known_wrong:
+  answer: |
+    The rider app calls the matching-service, which assigns the nearest driver and starts the trip.
+  fails: [grounding, rules]

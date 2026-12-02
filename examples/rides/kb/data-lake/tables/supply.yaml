@@ -1,0 +1,15 @@
+# Schema: supply — Rides Marketplace.
+
+online_periods:
+  table: supply.online_periods
+  grain: "one row per continuous period a driver was online"
+  partition: {column: online_date, type: date}
+  produced_by: supply-service
+  consumed_by:
+    - {name: marketplace-health-dashboard, kind: dashboard, owner: operations-team}
+  key_columns: [driver_num]
+  unreliable: []
+  sensitivity: internal
+  retention: "2 years"
+  schema_checked: 2026-09-20
+  verified: {date: 2026-09-20, source: "live query, 1-day sample"}
